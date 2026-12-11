@@ -1,18 +1,14 @@
 /**
- * google-sheets.js — интеграция с Google Таблицами (версия 3)
+ * google-sheets.js — интеграция с Google Таблицами (v4: чтение через CSV)
  *
- * Структура листов «ПЗ» и «ЛР» (после упрощения, единая для всех групп):
- *   строка 1 — общая шапка (месяцы, объединённые ячейки),
- *   строка 2 — заголовки работ («1\n29.09») и итоговые столбцы (сред / проп / Осталось сдать работ),
- *   строка 3+ — студенты.
- * Столбцы: A — №, B — Автом, C — Допуск, D — ФИО,
- *   далее на каждую работу пара ячеек: [статус][итоговая оценка].
- *
- * Семантика (сверена с формулами таблицы):
- *   «н» в статусной ячейке — пропуск (остаётся навсегда, в средний балл не входит);
- *   «2» в статусной ячейке — двойка (остаётся навсегда, входит в средний балл);
- *   число в итоговой ячейке — работа сдана с этой оценкой;
- *   пусто в итоговой ячейке (без «н») — долг (учитывается в «Осталось сдать работ»).
+ * Структура листов «ПЗ» и «ЛР» (единая для всех групп):
+ *   шапка — строка, где в 4-м столбце «Номер ПЗ/ЛР Студент»,
+ *   студенты — строки ниже. ФИО — столбец D, далее пары ячеек
+ *   [статус][итоговая оценка] на каждую работу.
+ * Статус: «н» — не был (пропуск, считается навсегда), «2» — был, но не сдал
+ *   в срок (двойка остаётся навсегда и входит в средний балл).
+ * Чтение через gviz CSV: в отличие от JSON, CSV отдаёт ВСЕ колонки,
+ * включая полностью пустые пары — работы не пропадают.
  */
 
 var SHEET_IDS = {
@@ -30,176 +26,155 @@ var CACHE_TTL = 300000; // 5 минут
 var cache = {};
 var cacheTime = {};
 
-// слова в заголовках итоговых столбцов, до которых читаем работы
-var STOP_HEADERS = ['сред', 'проп', 'осталось'];
+// ---------- CSV ----------
 
-function getVal(cell) {
-    if (!cell) return '';
-    if (cell.v !== undefined && cell.v !== null) return cell.v;
-    if (cell.f) return cell.f;
-    return '';
+function parseCSV(text) {
+    var rows = [], row = [], cur = '', inQ = false;
+    for (var i = 0; i < text.length; i++) {
+        var ch = text[i];
+        if (inQ) {
+            if (ch === '"') {
+                if (text[i + 1] === '"') { cur += '"'; i++; }
+                else inQ = false;
+            } else cur += ch;
+        } else {
+            if (ch === '"') inQ = true;
+            else if (ch === ',') { row.push(cur); cur = ''; }
+            else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+            else if (ch !== '\r') cur += ch;
+        }
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    return rows;
 }
 
-// статус ячейки: 'н' | '2' | ''
-function normalizeStatus(v) {
-    if (v === null || v === undefined || v === '') return '';
-    var s = String(v).trim().toLowerCase();
-    if (s === 'н' || s === 'h') return 'н'; // латинскую h тоже считаем
+// ---------- разбор листа ----------
+
+function normalizeStatus(raw) {
+    var s = String(raw || '').trim().toLowerCase();
+    if (s === 'н' || s === 'h') return 'н'; // латинская h тоже «н»
     if (s === '2') return '2';
     return '';
 }
 
-function toNumber(v) {
-    if (v === null || v === undefined || v === '') return null;
-    if (typeof v === 'number' && isFinite(v)) return v;
-    var s = String(v).trim().replace(',', '.');
-    if (s !== '' && !isNaN(parseFloat(s)) && isFinite(parseFloat(s))) return parseFloat(s);
-    return null;
+function parseGrade(raw) {
+    var s = String(raw || '').trim().toLowerCase().replace(',', '.');
+    if (s === 'н' || s === 'h') return { grade: null, status: 'н' };
+    if (/^\d+(\.\d+)?$/.test(s)) return { grade: parseFloat(s), status: null };
+    return { grade: null, status: null };
 }
 
-// '1\n29.09' -> 'ПЗ 1 (29.09)'
-function taskTitle(label, prefix) {
-    var parts = String(label).trim().split('\n');
-    var num = String(parts[0] || '').trim();
-    var date = String(parts[1] || '').trim();
+// «Октябрь 1\n29.09» -> { num: '1', date: '29.09' }
+function taskLabel(raw, prefix) {
+    var lines = String(raw).split('\n').map(function(s) { return s.trim(); }).filter(Boolean);
+    var num = null, date = '';
+    for (var i = 0; i < lines.length; i++) {
+        var toks = lines[i].split(/\s+/);
+        for (var j = toks.length - 1; j >= 0; j--) {
+            if (/^\d+$/.test(toks[j])) { num = toks[j]; break; }
+        }
+        if (num !== null) {
+            if (i + 1 < lines.length) date = lines[i + 1];
+            break;
+        }
+    }
+    if (num === null) return null;
     return prefix + ' ' + num + (date ? ' (' + date + ')' : '');
 }
 
-/**
- * Разбор листа целиком. Строка заголовков ищется по слову «Студент» в столбце D,
- * поэтому парсинг не зависит от числа строк шапки.
- * Работы определяются по заголовкам: пара колонок [статус][оценка] или одиночная колонка.
- */
-function parseSheet(json, prefix) {
-    var rows = json.table && json.table.rows ? json.table.rows : [];
+function parseSheetCSV(rows, prefix) {
     if (!rows.length) return [];
 
+    // строка заголовков: в 4-м столбце — «Номер ПЗ/ЛР Студент»
     var headerIdx = -1;
     for (var i = 0; i < Math.min(rows.length, 5); i++) {
-        var c3 = rows[i].c && rows[i].c[3] ? String(getVal(rows[i].c[3])) : '';
-        if (c3.toLowerCase().indexOf('студент') !== -1) { headerIdx = i; break; }
+        if (rows[i].length > 3 && String(rows[i][3]).toLowerCase().indexOf('студент') !== -1) {
+            headerIdx = i; break;
+        }
     }
-    var header = headerIdx >= 0 ? rows[headerIdx].c : null;
-    var firstStudent = headerIdx >= 0 ? headerIdx + 1 : 2;
-    if (headerIdx < 0) console.warn('Строка заголовков не найдена, начинаем со строки 3');
+    if (headerIdx < 0) headerIdx = 0;
+    var header = rows[headerIdx];
 
-    // столбцы работ — по заголовкам, до столбцов «сред / проп / осталось»
+    // пары работ: непустые подписи с номером, до столбцов «сред/проп/Осталось»
     var pairCols = [];
-    var limit = header ? header.length : 40;
-    for (var c = 4; c < limit; c++) {
-        var label = header && header[c] ? String(getVal(header[c])).trim() : '';
-        if (!label) continue;
-        var low = label.toLowerCase();
-        var stop = false;
-        for (var s = 0; s < STOP_HEADERS.length; s++) {
-            if (low.indexOf(STOP_HEADERS[s]) !== -1) { stop = true; break; }
-        }
-        if (stop) break;
-
-        // если в СЛЕДУЮЩЕМ столбце есть свой заголовок — это одиночная колонка
-        // (значение-оценка в той же ячейке); иначе пара [статус][оценка]
-        var nextLabel = header && header[c + 1] ? String(getVal(header[c + 1])).trim() : '';
-        var nextIsStop = false;
-        var nextLow = nextLabel.toLowerCase();
-        for (var s2 = 0; s2 < STOP_HEADERS.length; s2++) {
-            if (nextLow.indexOf(STOP_HEADERS[s2]) !== -1) { nextIsStop = true; break; }
-        }
-        var single = nextLabel !== '' || nextIsStop;
-        pairCols.push({ col: c, name: taskTitle(label, prefix), single: single });
+    for (var c = 4; c < header.length; c++) {
+        var lab = header[c] || '';
+        var low = lab.toLowerCase();
+        if (low.indexOf('сред') !== -1 || low.indexOf('проп') !== -1 || low.indexOf('осталось') !== -1) break;
+        var name = taskLabel(lab, prefix);
+        if (name) pairCols.push({ col: c, name: name });
     }
 
     var students = [];
-    for (var r = firstStudent; r < rows.length; r++) {
-        var cells = rows[r].c;
-        if (!cells) continue;
-        var fio = cells[3] ? String(getVal(cells[3])).trim() : '';
+    for (var r = headerIdx + 1; r < rows.length; r++) {
+        var row = rows[r];
+        var fio = row.length > 3 ? String(row[3]).trim() : '';
         if (!fio) continue; // пустые строки пропускаем целиком
-
         var tasks = [];
         for (var k = 0; k < pairCols.length; k++) {
-            var pc = pairCols[k];
-            var status = '';
-            var grade = null;
-            if (pc.single) {
-                grade = toNumber(cells[pc.col] ? getVal(cells[pc.col]) : null);
-                var sv = cells[pc.col] ? String(getVal(cells[pc.col])).trim().toLowerCase() : '';
-                if (sv === 'н' || sv === 'h') status = 'н';
-            } else {
-                status = normalizeStatus(cells[pc.col] ? getVal(cells[pc.col]) : '');
-                grade = toNumber(cells[pc.col + 1] ? getVal(cells[pc.col + 1]) : null);
-                // «н» могла попасть и в ячейку оценки
-                if (grade === null) {
-                    var gv = cells[pc.col + 1] ? String(getVal(cells[pc.col + 1])).trim().toLowerCase() : '';
-                    if (gv === 'н' || gv === 'h') status = 'н';
-                }
-            }
-            tasks.push({ name: pc.name, status: status, grade: grade });
+            var col = pairCols[k].col;
+            var status = normalizeStatus(row[col]);
+            var pg = parseGrade(row[col + 1]);
+            if (pg.status === 'н') status = 'н'; // «н» могла попасть и в ячейку оценки
+            tasks.push({ name: pairCols[k].name, status: status, grade: pg.grade });
         }
-        var st = { fio: fio, tasks: tasks };
-        st.auto = cells[1] ? String(getVal(cells[1])).trim() : '';
-        st.dopusk = cells[2] ? String(getVal(cells[2])).trim() : '';
-        students.push(st);
+        students.push({ fio: fio, tasks: tasks });
     }
     return students;
 }
 
+// устаревшая обёртка (на случай внешних вызовов)
+function parseStudents() { return []; }
+
 function mergeByName(pz, lr) {
     var map = {};
     pz.forEach(function(s) {
-        if (!map[s.fio]) map[s.fio] = { fio: s.fio, tasks: [], auto: s.auto, dopusk: s.dopusk };
+        if (!map[s.fio]) map[s.fio] = { fio: s.fio, tasks: [] };
         map[s.fio].tasks = map[s.fio].tasks.concat(s.tasks);
     });
     lr.forEach(function(s) {
-        if (!map[s.fio]) map[s.fio] = { fio: s.fio, tasks: [], auto: '', dopusk: '' };
+        if (!map[s.fio]) map[s.fio] = { fio: s.fio, tasks: [] };
         map[s.fio].tasks = map[s.fio].tasks.concat(s.tasks);
     });
     return Object.keys(map).map(function(f) { return map[f]; });
 }
 
 /**
- * Статистика студента — формулы сверены с листом таблицы:
- *   avg     — средний балл: все числовые ячейки строки (итоговые оценки + двойки из статусных);
- *   misses  — пропуски: все «н»;
- *   debts   — долги: работы без числовой итоговой оценки (кроме «н»);
- *   passed  — работы с итоговой оценкой.
+ * Статистика студента — семантика журнала:
+ *   avg    — средний балл: все итоговые оценки + двойки из статусных ячеек;
+ *   misses — пропуски: количество «н» (навсегда, даже если потом сдал);
+ *   debts  — долги: работы без числовой итоговой оценки;
+ *   passed — работы с итоговой оценкой.
  */
 function computeStats(tasks) {
     var grades = [], passed = 0, misses = 0, debts = 0;
     tasks.forEach(function(t) {
-        if (t.grade !== null && t.grade !== undefined) {
-            passed++;
-            grades.push(t.grade);
-        } else if (t.status !== 'н') {
-            debts++;
-        }
-        if (t.status === 'н') misses++;
+        if (t.grade !== null && t.grade !== undefined) { passed++; grades.push(t.grade); }
+        else debts++;
         if (t.status === '2') grades.push(2); // двойка остаётся навсегда
+        if (t.status === 'н') misses++;
     });
     return {
-        total: tasks.length,
+        avg: grades.length ? Math.round(grades.reduce(function(a, b) { return a + b; }, 0) / grades.length * 100) / 100 : null,
         passed: passed,
         debts: debts,
-        misses: misses,
-        avg: grades.length ? Math.round(grades.reduce(function(a, b) { return a + b; }, 0) / grades.length * 10) / 10 : null
+        misses: misses
     };
 }
 
-function fetchSheet(sheetId, name) {
-    var url = 'https://docs.google.com/spreadsheets/d/' + sheetId +
-        '/gviz/tq?tqx=out:json&headers=0&sheet=' + encodeURIComponent(name);
+function fetchSheetCSV(sheetId, name) {
+    var url = 'https://docs.google.com/spreadsheets/d/' + sheetId + '/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent(name);
     return fetch(url)
         .then(function(r) { return r.text(); })
-        .then(function(text) {
-            return JSON.parse(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1));
-        });
+        .then(function(text) { return parseCSV(text); });
 }
 
-function loadGroupData(group, force) {
+function loadGroupData(group) {
     return new Promise(function(resolve) {
         var sheetId = SHEET_IDS[group];
         if (!sheetId) { resolve(null); return; }
 
-        if (!force && cache[group] && cacheTime[group] && (Date.now() - cacheTime[group] < CACHE_TTL)) {
+        if (cache[group] && cacheTime[group] && (Date.now() - cacheTime[group] < CACHE_TTL)) {
             console.log('Из кэша: группа ' + group);
             resolve(cache[group]);
             return;
@@ -207,13 +182,14 @@ function loadGroupData(group, force) {
 
         console.log('Загружаем группу ' + group + '...');
         Promise.all([
-            fetchSheet(sheetId, 'ПЗ'),
-            fetchSheet(sheetId, 'ЛР')
+            fetchSheetCSV(sheetId, 'ПЗ'),
+            fetchSheetCSV(sheetId, 'ЛР')
         ])
             .then(function(res) {
-                var pzData = parseSheet(res[0], 'ПЗ');
-                var lrData = parseSheet(res[1], 'ЛР');
-                console.log('ПЗ: ' + pzData.length + ' студентов, ЛР: ' + lrData.length);
+                var pzData = parseSheetCSV(res[0], 'ПЗ');
+                var lrData = parseSheetCSV(res[1], 'ЛР');
+                console.log('ПЗ: ' + pzData.length + ' студентов, работ: ' + (pzData[0] ? pzData[0].tasks.length : 0) +
+                    '; ЛР: ' + lrData.length + ' студентов, работ: ' + (lrData[0] ? lrData[0].tasks.length : 0));
                 var merged = mergeByName(pzData, lrData);
                 cache[group] = merged;
                 cacheTime[group] = Date.now();
@@ -232,15 +208,16 @@ function findStudentByName(name, students) {
     for (var i = 0; i < students.length; i++) {
         var sName = String(students[i].fio).toLowerCase().replace(/\s+/g, ' ').trim();
         if (sName === search) return students[i];
-        if (sName.indexOf(search) !== -1 || search.indexOf(sName) !== -1) return students[i];
+        if (sName.includes(search) || search.includes(sName)) return students[i];
     }
     return null;
 }
 
 /**
- * Данные студента: { fio, group, tasks, stats, auto, dopusk }
+ * Данные студента: loadFullStudentData(group, fio) или (group, index, fio)
  */
-function loadFullStudentData(group, fio) {
+function loadFullStudentData(group, a, b) {
+    var fio = (typeof a === 'number' && b) ? b : a;
     return loadGroupData(group).then(function(students) {
         if (!students) return null;
         var s = findStudentByName(fio, students);
@@ -249,9 +226,12 @@ function loadFullStudentData(group, fio) {
             fio: s.fio,
             group: group,
             tasks: s.tasks,
-            auto: s.auto,
-            dopusk: s.dopusk,
             stats: computeStats(s.tasks)
         };
     });
+}
+
+// алиас под прежнее имя
+function getStudentSheetData(group, fio) {
+    return loadFullStudentData(group, fio);
 }
