@@ -4,191 +4,126 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Вход — Информатика СПО</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=3">
 <style>
-    body {
-        background: linear-gradient(135deg, #0f172a, #1e293b 60%, #1d4ed8);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 100vh;
-        padding: 16px;
-    }
-    .login-card {
-        background: var(--card);
-        border-radius: 16px;
-        box-shadow: 0 20px 50px rgba(0,0,0,0.4);
-        padding: 32px 28px;
-        width: 100%;
-        max-width: 420px;
-    }
-    .login-card h1 { font-size: 1.4em; margin-bottom: 4px; text-align: center; }
-    .login-card .subtitle { color: var(--text-secondary); font-size: 0.9em; text-align: center; margin-bottom: 24px; }
-    .form-group { margin-bottom: 16px; }
-    .form-group label { display: block; font-size: 0.85em; font-weight: 600; margin-bottom: 6px; color: var(--text); }
-    .form-group select, .form-group input {
-        width: 100%;
-        padding: 12px 14px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        font-size: 1em;
-        background: #fff;
-        outline: none;
-        transition: 0.2s;
-    }
-    .form-group select:focus, .form-group input:focus {
-        border-color: var(--primary);
-        box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
-    }
-    .btn-login {
-        width: 100%;
-        padding: 13px;
-        font-size: 1.05em;
-        font-weight: 600;
-        color: #fff;
-        background: var(--primary);
-        border: none;
-        border-radius: 8px;
-        cursor: pointer;
-        transition: 0.2s;
-    }
-    .btn-login:hover { background: var(--primary-hover); }
-    .btn-login:disabled { opacity: 0.6; cursor: wait; }
-    .status { min-height: 20px; font-size: 0.85em; margin: 12px 0; text-align: center; }
-    .status.info { color: var(--primary); }
-    .status.error { color: var(--danger); }
-    .status.ok { color: var(--success); }
-    .hint { text-align: center; font-size: 0.8em; color: var(--text-secondary); margin-top: 8px; }
+ body { margin:0; background: linear-gradient(135deg,#0f172a,#1e293b 60%,#1d4ed8); display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px; font-family:'Segoe UI',Arial,sans-serif; }
+ .login-card { background:#fff; border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,.4); padding:32px 28px; width:100%; max-width:420px; box-sizing:border-box; }
+ h1 { font-size:1.4em; margin:0 0 4px; text-align:center; }
+ .subtitle { color:#64748b; font-size:.9em; text-align:center; margin-bottom:24px; }
+ .form-group { margin-bottom:16px; }
+ label { display:block; font-size:.85em; font-weight:600; margin-bottom:6px; }
+ select, input { width:100%; padding:12px 14px; border:1px solid #e2e8f0; border-radius:8px; font-size:1em; box-sizing:border-box; outline:none; }
+ select:focus, input:focus { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+ .btn-login { width:100%; padding:13px; font-size:1.05em; font-weight:600; color:#fff; background:#2563eb; border:none; border-radius:8px; cursor:pointer; }
+ .btn-login:hover { background:#1d4ed8; }
+ .btn-login:disabled { opacity:.6; cursor:wait; }
+ .status { min-height:20px; font-size:.85em; margin:12px 0; text-align:center; }
+ .status.info { color:#2563eb; } .status.error { color:#dc2626; } .status.ok { color:#059669; }
+ .hint { text-align:center; font-size:.8em; color:#64748b; margin-top:8px; }
 </style>
 </head>
 <body>
-
 <div class="login-card">
-    <h1>🔐 Вход в систему</h1>
-    <p class="subtitle">Интерактивная платформа по информатике</p>
-
-    <div class="form-group">
-        <label for="group">Группа</label>
-        <select id="group"></select>
-    </div>
-
-    <div class="form-group">
-        <label for="fio">Фамилия</label>
-        <input type="text" id="fio" placeholder="Иванов" autocomplete="off">
-    </div>
-
-    <div class="status" id="status"></div>
-
-    <button class="btn-login" id="loginBtn" onclick="doLogin()">Войти</button>
-    <p class="hint">📌 Введите фамилию так, как она указана в журнале</p>
+ <h1>🔐 Вход в систему</h1>
+ <p class="subtitle">Интерактивная платформа по информатике</p>
+ <div class="form-group">
+   <label for="group">Группа</label>
+   <select id="group"></select>
+ </div>
+ <div class="form-group">
+   <label for="fio">Фамилия</label>
+   <input type="text" id="fio" placeholder="Неустроев" autocomplete="off">
+ </div>
+ <div class="status" id="status"></div>
+ <button class="btn-login" id="loginBtn" onclick="doLogin()">Войти</button>
+ <p class="hint">📌 Введите фамилию так, как она указана в журнале</p>
 </div>
 
-<script src="js/google-sheets.js"></script>
+<script src="js/google-sheets.js?v=3"></script>
 <script>
-var ADMIN = { password: 'admin2024' };
+var ADMIN_PASSWORD = 'admin2024';
 
-/* Список групп строится из SHEET_IDS — рассинхронизация исключена */
-(function fillGroups() {
+// список групп — динамически из SHEET_IDS
+(function() {
     var sel = document.getElementById('group');
     Object.keys(SHEET_IDS).sort().forEach(function(g) {
-        var opt = document.createElement('option');
-        opt.value = g;
-        opt.textContent = 'Группа ' + g;
-        sel.appendChild(opt);
+        var o = document.createElement('option');
+        o.value = g;
+        o.textContent = 'Группа ' + g;
+        sel.appendChild(o);
     });
 })();
 
 var statusEl = document.getElementById('status');
 var loginBtn = document.getElementById('loginBtn');
-var statusTimer = null;
+var statusTimer = null, dots = 0;
 
-function setStatus(text, cls) {
+function setStatus(t, cls) {
     clearInterval(statusTimer);
-    statusEl.textContent = text || '';
+    statusEl.textContent = t || '';
     statusEl.className = 'status' + (cls ? ' ' + cls : '');
 }
 
-function showWaiting(baseText) {
-    var dots = 0;
+function showWaiting(base) {
     clearInterval(statusTimer);
-    statusEl.textContent = baseText;
+    dots = 0;
+    statusEl.textContent = base;
     statusEl.className = 'status info';
     statusTimer = setInterval(function() {
         dots = (dots + 1) % 4;
-        statusEl.textContent = baseText + '.'.repeat(dots);
+        statusEl.textContent = base + '.'.repeat(dots);
     }, 400);
 }
 
-/* Предзагрузка: таблица начинает скачиваться сразу после выбора группы */
+// предзагрузка: начинаем качать таблицу сразу после выбора группы
 var preloaded = {};
 document.getElementById('group').addEventListener('change', function() {
     var g = this.value;
     if (!g || preloaded[g]) return;
     preloaded[g] = true;
     setStatus('Заранее загружаем данные группы ' + g + '…', 'info');
-    loadGroupData(g).then(function(data) {
-        if (data) {
-            setStatus('Данные группы ' + g + ' готовы ✔', 'ok');
-        } else {
-            preloaded[g] = false;
-            setStatus('Не удалось загрузить данные группы ' + g, 'error');
-        }
+    loadGroupData(g).then(function(d) {
+        if (d) setStatus('Данные группы ' + g + ' готовы ✔', 'ok');
+        else { preloaded[g] = false; setStatus('Не удалось загрузить данные группы ' + g, 'error'); }
     });
 });
 
 function doLogin() {
     var group = document.getElementById('group').value;
     var fio = document.getElementById('fio').value.trim();
-
     if (!group) { setStatus('Выберите группу', 'error'); return; }
     if (!fio) { setStatus('Введите фамилию', 'error'); return; }
 
-    /* Вход преподавателя — с проверкой пароля */
+    // вход преподавателя
     if (fio.toLowerCase() === 'admin') {
         var pass = prompt('Введите пароль преподавателя:');
         if (pass === null) return;
-        if (pass === ADMIN.password) {
-            sessionStorage.setItem('currentUser', JSON.stringify({
-                fio: 'Преподаватель', group: 'admin', isAdmin: true
-            }));
-            window.location.href = 'admin.html';
+        if (pass === ADMIN_PASSWORD) {
+            sessionStorage.setItem('currentUser', JSON.stringify({ fio: 'Преподаватель', group: 'admin', isAdmin: true }));
+            location.href = 'admin.html';
         } else {
             setStatus('❌ Неверный пароль преподавателя', 'error');
         }
         return;
     }
 
-    /* Вход студента */
+    // вход студента
     loginBtn.disabled = true;
     showWaiting('Ищем вас в таблице группы ' + group);
-
     loadGroupData(group).then(function(students) {
         loginBtn.disabled = false;
         clearInterval(statusTimer);
-
-        if (!students) {
-            setStatus('❌ Не удалось загрузить данные. Проверьте интернет и попробуйте ещё раз', 'error');
-            return;
-        }
-
-        var student = findStudentByName(fio, students);
-        if (!student) {
-            setStatus('❌ Студент «' + fio + '» в группе ' + group + ' не найден. Проверьте фамилию', 'error');
-            return;
-        }
-
-        sessionStorage.setItem('currentUser', JSON.stringify({
-            fio: student.fio, group: group
-        }));
-        window.location.href = 'dashboard.html';
+        if (!students) { setStatus('❌ Не удалось загрузить данные. Проверьте интернет и попробуйте ещё раз', 'error'); return; }
+        var st = findStudentByName(fio, students);
+        if (!st) { setStatus('❌ Студент «' + fio + '» в группе ' + group + ' не найден. Проверьте фамилию', 'error'); return; }
+        sessionStorage.setItem('currentUser', JSON.stringify({ fio: st.fio, group: group }));
+        location.href = 'dashboard.html';
     });
 }
 
-/* Вход по клавише Enter */
 document.getElementById('fio').addEventListener('keydown', function(e) {
     if (e.key === 'Enter') doLogin();
 });
 </script>
-
 </body>
 </html>
