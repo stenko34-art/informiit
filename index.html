@@ -11,27 +11,18 @@
     <div class="auth-box">
         <h2>🔐 Вход в систему</h2>
         <p class="subtitle">Интерактивная платформа по информатике</p>
-        
+
         <select id="groupSelect" class="form-control">
             <option value="">Выберите группу</option>
-            <option value="101">Группа 101</option>
-            <option value="102">Группа 102</option>
-            <option value="103">Группа 103</option>
-            <option value="104">Группа 104</option>
-            <option value="105">Группа 105</option>
-            <option value="106">Группа 106</option>
-            <option value="107">Группа 107</option>
-            <option value="108">Группа 108</option>
         </select>
-        
+
         <input type="text" id="fioInput" class="form-control" placeholder="Введите вашу фамилию" autocomplete="off" autofocus>
-        
+
         <p class="error-msg" id="errorMsg"></p>
         <button class="btn btn-primary btn-block" onclick="doLogin()" style="padding:14px;font-size:1em;">Войти</button>
-        
+
         <p class="text-muted text-center mt-2" style="font-size:0.75em;">
-            📌 Введите фамилию так, как в журнале<br>
-            👨‍🏫 <b>admin</b> / <b>admin2024</b> — вход для преподавателя
+            📌 Введите фамилию так, как в журнале
         </p>
     </div>
 
@@ -51,42 +42,64 @@
         localStorage.setItem('itResults', JSON.stringify(resultsData));
     }
 
+    // Список групп строится из SHEET_IDS (js/google-sheets.js):
+    // новая группа добавляется один раз в SHEET_IDS, без правки HTML
+    (function fillGroups() {
+        var select = document.getElementById('groupSelect');
+        Object.keys(SHEET_IDS).forEach(function(group) {
+            var opt = document.createElement('option');
+            opt.value = group;
+            opt.textContent = 'Группа ' + group;
+            select.appendChild(opt);
+        });
+    })();
+
     // Функция входа
     function doLogin() {
         var groupSelect = document.getElementById('groupSelect');
         var fioInput = document.getElementById('fioInput');
         var errorMsg = document.getElementById('errorMsg');
-        
+
         var group = groupSelect.value;
         var fio = fioInput.value.trim();
-        
+
         errorMsg.style.display = 'none';
-        
-        // Проверка админа
+
+        // Вход преподавателя: проверяем пароль
         if (fio.toLowerCase() === 'admin') {
+            var pass = prompt('Введите пароль преподавателя:');
+            if (pass === null) return; // нажата «Отмена»
+            if (pass !== ADMIN.password) {
+                errorMsg.textContent = '❌ Неверный пароль преподавателя';
+                errorMsg.style.color = '#dc2626';
+                errorMsg.style.display = 'block';
+                return;
+            }
             var adminUser = { login: 'admin', name: ADMIN.name, group: 'admin', isAdmin: true };
             sessionStorage.setItem('currentUser', JSON.stringify(adminUser));
             window.location.href = 'admin.html';
             return;
         }
-        
+
         if (!group) {
             errorMsg.textContent = 'Выберите группу';
+            errorMsg.style.color = '';
             errorMsg.style.display = 'block';
             return;
         }
-        
+
         if (!fio || fio.length < 2) {
             errorMsg.textContent = 'Введите фамилию';
+            errorMsg.style.color = '';
             errorMsg.style.display = 'block';
             return;
         }
-        
+
         // Показываем загрузку
         errorMsg.textContent = '⏳ Ищем вас в таблице группы ' + group + '...';
         errorMsg.style.color = '#2563eb';
         errorMsg.style.display = 'block';
-        
+
         // Ищем студента в Google Таблице
         GoogleSheets.loadGroupData(group).then(function(students) {
             if (!students || students.length === 0) {
@@ -94,11 +107,11 @@
                 errorMsg.style.color = '#dc2626';
                 return;
             }
-            
+
             // Ищем студента по фамилии
             var found = null;
             var searchFio = fio.toLowerCase();
-            
+
             for (var i = 0; i < students.length; i++) {
                 var studentFio = students[i].fio.toLowerCase();
                 if (studentFio.includes(searchFio)) {
@@ -111,33 +124,33 @@
                     found = students[i];
                 }
             }
-            
+
             if (!found) {
                 errorMsg.textContent = '❌ Студент с фамилией "' + fio + '" не найден в группе ' + group;
                 errorMsg.style.color = '#dc2626';
                 return;
             }
-            
+
             // Успешный вход
             var userKey = group + '_' + found.fio.replace(/\s+/g, '_');
-            
+
             var currentUser = {
                 login: userKey,
                 name: found.fio,
                 group: group,
                 sheetData: found
             };
-            
+
             if (!resultsData[userKey]) {
                 resultsData[userKey] = { tasks: {}, lastLogin: new Date().toISOString() };
             } else {
                 resultsData[userKey].lastLogin = new Date().toISOString();
             }
             saveResults();
-            
+
             sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
             window.location.href = 'dashboard.html';
-            
+
         }).catch(function(error) {
             console.error('Ошибка:', error);
             errorMsg.textContent = '❌ Ошибка загрузки данных. Попробуйте позже.';
@@ -150,5 +163,6 @@
         if (e.key === 'Enter') doLogin();
     });
     </script>
+
 </body>
 </html>
