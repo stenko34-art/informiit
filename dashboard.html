@@ -2,176 +2,143 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Мои оценки — Информатика СПО</title>
 <link rel="stylesheet" href="css/style.css">
 <style>
-.task-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-top:8px}
-.task-card{border:2px solid #e2e8f0;border-radius:8px;padding:8px;text-align:center;background:white}
-.task-card h4{font-size:.7em;margin-bottom:2px;color:#64748b}
-.task-card .grade{font-size:1.3em;font-weight:700;margin:2px 0}
-.grade-5{color:#059669}.grade-4{color:#2563eb}.grade-3{color:#d97706}.grade-2{color:#dc2626}.grade-empty{color:#94a3b8}
-.status-badge{display:inline-block;padding:2px 6px;border-radius:8px;font-size:.65em;font-weight:600}
-.badge-done{background:#ecfdf5;color:#065f46}
-.badge-fail{background:#fef2f2;color:#991b1b}
-.badge-absent{background:#fef9c3;color:#854d0e}
-.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
-.stat-card{background:linear-gradient(135deg,#f8fafc,#fff);border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center}
-.stat-card .val{font-size:1.8em;font-weight:700}
-.stat-card .lbl{font-size:.7em;color:#64748b;margin-top:2px}
-.c-green{color:#059669}.c-red{color:#dc2626}.c-blue{color:#2563eb}.c-yellow{color:#d97706}
-.section-title{margin:14px 0 6px;font-weight:700;font-size:.85em;color:#1e293b;border-bottom:2px solid #e2e8f0;padding-bottom:4px}
-.progress-bar{background:#e2e8f0;border-radius:4px;height:6px;margin-top:4px;overflow:hidden}
-.progress-fill{height:6px;border-radius:4px}
-.fill-green{background:#059669}.fill-red{background:#dc2626}.fill-yellow{background:#d97706}
+    .task-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-top:8px}
+    .task-card{border:2px solid #e2e8f0;border-radius:8px;padding:8px;text-align:center;background:white}
+    .task-card h4{font-size:.7em;margin-bottom:2px;color:#64748b}
+    .task-card .grade{font-size:1.3em;font-weight:700;margin:2px 0}
+    .grade-5{color:#059669}.grade-4{color:#2563eb}.grade-3{color:#d97706}.grade-2{color:#dc2626}.grade-empty{color:#94a3b8}
+    .status-badge{display:inline-block;padding:2px 6px;border-radius:8px;font-size:.65em;font-weight:600}
+    .badge-done{background:#ecfdf5;color:#065f46}
+    .badge-fail{background:#fef2f2;color:#991b1b}
+    .badge-absent{background:#fef9c3;color:#854d0e}
+    .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+    .stat-card{background:linear-gradient(135deg,#f8fafc,#fff);border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center}
+    .stat-card .val{font-size:1.6em;font-weight:700}
+    .stat-card .lbl{font-size:.7em;color:#64748b;margin-top:2px}
+    .c-green{color:#059669}.c-red{color:#dc2626}.c-blue{color:#2563eb}.c-yellow{color:#d97706}
+    .section-title{margin:14px 0 6px;font-weight:700;font-size:.85em;color:#1e293b;border-bottom:2px solid #e2e8f0;padding-bottom:4px}
+    .progress-bar{background:#e2e8f0;border-radius:4px;height:6px;margin-top:4px;overflow:hidden}
+    .progress-fill{height:6px;border-radius:4px}
+    .fill-green{background:#059669}.fill-red{background:#dc2626}.fill-yellow{background:#d97706}
 </style>
 </head>
 <body>
 <header class="header">
-<h1>📚 Информатика — СПО 1 курс</h1>
-<div class="user-block">
-<span id="userName"></span>
-<button class="btn btn-outline btn-sm" onclick="doLogout()">🚪 Выйти</button>
-</div>
+    <h1>📚 Информатика — СПО 1 курс</h1>
+    <div class="user-block">
+        <span id="userName"></span>
+        <button class="btn btn-outline btn-sm" onclick="logout()">🚪 Выйти</button>
+    </div>
 </header>
 
 <div class="container">
-<main class="main-content" id="mainContent" style="width:100%;">
-<div style="text-align:center;padding:40px;">🔄 Загрузка данных...</div>
-</main>
+    <main class="main-content" id="mainContent" style="width:100%;">
+        <div style="text-align:center;padding:40px;">🔄 Загрузка...</div>
+    </main>
 </div>
 
 <script src="js/auth.js"></script>
 <script src="js/google-sheets.js"></script>
 <script>
 var user = checkAuth();
-if (!user || !user.fio || !user.group) {
-    // сеанс отсутствует или сохранён в старом формате — на страницу входа
-    sessionStorage.removeItem('currentUser');
-    window.location.href = 'index.html';
-} else {
-    init();
-}
 
-function init() {
+if (!user || user.isAdmin) {
+    /* нет сеанса или это преподаватель — на страницу входа, без циклов */
+    location.replace('index.html');
+} else {
     document.getElementById('userName').textContent = user.fio + ' (гр. ' + user.group + ')';
     loadData();
 }
 
-function loadData(forceRefresh) {
-    var cacheKey = 'dash_render_' + user.group + '_' + user.fio;
-    var cached = sessionStorage.getItem(cacheKey);
-    if (cached && !forceRefresh) {
-        renderPage(JSON.parse(cached));
-        return;
-    }
+function loadData(force) {
+    document.getElementById('mainContent').innerHTML =
+        '<div style="text-align:center;padding:40px;">🔄 Загрузка данных из Google Таблиц...</div>';
 
-    document.getElementById('mainContent').innerHTML = '<div style="text-align:center;padding:40px;">🔄 Загрузка данных из Google Таблиц...</div>';
-
-    loadGroupData(user.group).then(function(students) {
-        if (!students) {
-            showError('Не удалось загрузить данные. Проверьте интернет и попробуйте ещё раз');
-            return;
-        }
+    loadGroupData(user.group, force).then(function(students) {
+        if (!students) { showError('Ошибка загрузки данных'); return; }
         var student = findStudentByName(user.fio, students);
-        if (!student) {
-            showError('Студент не найден в таблице группы ' + user.group);
-            return;
-        }
-
-        var pz = [], lr = [];
-        student.tasks.forEach(function(t) {
-            if (String(t.name).indexOf('ПЗ') === 0) pz.push(t); else lr.push(t);
-        });
-
-        var pageData = {
-            fio: student.fio,
-            group: user.group,
-            pz: pz,
-            lr: lr,
-            stats: computeStats(student.tasks),
-            avgPZ: avgOf(pz),
-            avgLR: avgOf(lr)
-        };
-        sessionStorage.setItem(cacheKey, JSON.stringify(pageData));
-        renderPage(pageData);
-    }).catch(function(e) {
-        console.error(e);
-        showError('Ошибка загрузки данных');
+        if (!student) { showError('Студент не найден в таблице группы ' + user.group); return; }
+        renderPage(student);
     });
 }
 
-// средний балл по набору работ: итоговые оценки + двойки из статусных ячеек
-function avgOf(tasks) {
-    var g = [];
-    tasks.forEach(function(t) {
-        if (t.grade !== null && t.grade !== undefined) g.push(t.grade);
-        else if (t.status === '2') g.push(2);
-    });
-    return g.length ? Math.round(g.reduce(function(a, b) { return a + b; }, 0) / g.length * 100) / 100 : null;
+function gradeClass(g) {
+    return g >= 5 ? 'grade-5' : g >= 4 ? 'grade-4' : g >= 3 ? 'grade-3' : 'grade-2';
 }
 
-function renderPage(data) {
-    var st = data.stats;
-    var total = data.pz.length + data.lr.length;
-
-    var h = '<h2>Мои оценки</h2>';
-    h += '<p class="text-muted">' + data.fio + ' | Группа ' + data.group + '</p>';
-    h += '<div class="stats-grid">';
-    h += '<div class="stat-card"><div class="val c-green">' + st.passed + '/' + total + '</div><div class="lbl">Сдано работ</div></div>';
-    h += '<div class="stat-card"><div class="val c-red">' + st.debts + '</div><div class="lbl">Долгов</div></div>';
-    h += '<div class="stat-card"><div class="val c-yellow">' + st.misses + '</div><div class="lbl">Пропусков</div></div>';
-    h += '<div class="stat-card"><div class="val c-blue">' + (st.avg !== null ? st.avg : '—') + '</div><div class="lbl">Средний балл</div></div>';
-    h += '<div class="stat-card"><div class="val c-yellow">' + (data.avgPZ !== null ? data.avgPZ : '—') + ' / ' + (data.avgLR !== null ? data.avgLR : '—') + '</div><div class="lbl">ПЗ / ЛР</div></div>';
-    h += '</div>';
-
-    var pct = total ? Math.round(st.passed / total * 100) : 0;
-    var fc = pct >= 80 ? 'fill-green' : pct >= 50 ? 'fill-yellow' : 'fill-red';
-    h += '<div style="margin:8px 0;font-size:.8em;">Прогресс: <b>' + pct + '%</b> (' + st.passed + ' из ' + total + ' сдано, ' + st.debts + ' долгов)</div>';
-    h += '<div class="progress-bar"><div class="progress-fill ' + fc + '" style="width:' + pct + '%"></div></div>';
-
-    h += '<div class="section-title">Практические занятия (средний балл: ' + (data.avgPZ !== null ? data.avgPZ : '—') + ')</div><div class="task-grid">';
-    data.pz.forEach(function(t) { h += renderCard(t); });
-    h += '</div>';
-
-    h += '<div class="section-title">Лабораторные работы (средний балл: ' + (data.avgLR !== null ? data.avgLR : '—') + ')</div><div class="task-grid">';
-    data.lr.forEach(function(t) { h += renderCard(t); });
-    h += '</div>';
-
-    h += '<button class="btn btn-secondary btn-sm mt-2" onclick="loadData(true)">Обновить</button>';
-    document.getElementById('mainContent').innerHTML = h;
-}
-
-function renderCard(task) {
-    var hasGrade = task.grade !== null && task.grade !== undefined;
+function renderCard(t) {
     var display, cls, badge;
-    if (hasGrade) {
-        display = task.grade;
-        var g = parseFloat(task.grade);
-        cls = 'grade-' + (g >= 5 ? '5' : g >= 4 ? '4' : g >= 3 ? '3' : '2');
-        badge = '<span class="status-badge badge-done">✔</span>';
-    } else if (task.status === 'н') {
-        display = 'н/б';
-        cls = 'grade-empty';
+    if (t.status === 'н' && t.grade === null) {
+        display = 'н/б'; cls = 'grade-empty';
         badge = '<span class="status-badge badge-absent">пропуск</span>';
+    } else if (t.grade !== null) {
+        display = t.grade; cls = gradeClass(t.grade);
+        if (t.status === 'н') {
+            badge = '<span class="status-badge badge-absent">пропуск</span>';
+        } else if (t.status === '2') {
+            badge = '<span class="status-badge badge-done">✔ (была 2)</span>';
+        } else {
+            badge = '<span class="status-badge badge-done">✔</span>';
+        }
     } else {
-        display = 'долг';
-        cls = 'grade-2';
+        display = 'долг'; cls = 'grade-2';
         badge = '<span class="status-badge badge-fail">✘</span>';
     }
-    return '<div class="task-card"><h4>' + task.name + '</h4><div class="grade ' + cls + '">' + display + '</div>' + badge + '</div>';
+    return '<div class="task-card"><h4>' + t.name + '</h4><div class="grade ' + cls + '">' + display + '</div>' + badge + '</div>';
+}
+
+function renderPage(student) {
+    var pz = student.tasks.filter(function(t) { return t.name.indexOf('ПЗ') === 0; });
+    var lr = student.tasks.filter(function(t) { return t.name.indexOf('ЛР') === 0; });
+
+    var stats = computeStats(student.tasks);
+    var pzStats = computeStats(pz);
+    var lrStats = computeStats(lr);
+
+    var fmt = function(v) { return v === null ? '—' : v; };
+
+    var h = '<h2>Мои оценки</h2>';
+    h += '<p class="text-muted">' + student.fio + ' | Группа ' + user.group + '</p>';
+    h += '<div class="stats-grid">';
+    h += '<div class="stat-card"><div class="val c-green">' + stats.passed + '/' + stats.total + '</div><div class="lbl">Сдано работ</div></div>';
+    h += '<div class="stat-card"><div class="val c-red">' + stats.debts + '</div><div class="lbl">Долгов</div></div>';
+    h += '<div class="stat-card"><div class="val c-yellow">' + stats.misses + '</div><div class="lbl">Пропусков</div></div>';
+    h += '<div class="stat-card"><div class="val c-blue">' + fmt(stats.avg) + '</div><div class="lbl">Средний балл</div></div>';
+    h += '<div class="stat-card"><div class="val c-yellow">' + fmt(pzStats.avg) + ' / ' + fmt(lrStats.avg) + '</div><div class="lbl">ПЗ / ЛР</div></div>';
+    if (student.dopusk || student.auto) {
+        h += '<div class="stat-card"><div class="val" style="font-size:1.1em;color:#6366f1;">' +
+            (student.dopusk || '—') + ' | Автомат: ' + (student.auto || '—') +
+            '</div><div class="lbl">Допуск | Автомат</div></div>';
+    }
+    h += '</div>';
+
+    var pct = stats.total ? Math.round(stats.passed / stats.total * 100) : 0;
+    var fc = pct >= 80 ? 'fill-green' : pct >= 50 ? 'fill-yellow' : 'fill-red';
+    h += '<div style="margin:8px 0;font-size:.8em;">Прогресс: <b>' + pct + '%</b> (' + stats.passed + ' из ' + stats.total + ' сдано, ' + stats.debts + ' долгов)</div>';
+    h += '<div class="progress-bar"><div class="progress-fill ' + fc + '" style="width:' + pct + '%"></div></div>';
+
+    h += '<div class="section-title">Практические занятия (средний балл: ' + fmt(pzStats.avg) + ')</div><div class="task-grid">';
+    pz.forEach(function(t) { h += renderCard(t); });
+    h += '</div>';
+
+    h += '<div class="section-title">Лабораторные работы (средний балл: ' + fmt(lrStats.avg) + ')</div><div class="task-grid">';
+    lr.forEach(function(t) { h += renderCard(t); });
+    h += '</div>';
+
+    h += '<button class="btn btn-secondary btn-sm" style="margin-top:12px;" onclick="loadData(true)">🔄 Обновить</button>';
+    document.getElementById('mainContent').innerHTML = h;
 }
 
 function showError(msg) {
     document.getElementById('mainContent').innerHTML =
-        '<h2>Мои оценки</h2><p class="text-muted">' + user.fio + ' | Группа ' + user.group + '</p>' +
+        '<h2>Мои оценки</h2>' +
+        '<p class="text-muted">' + user.fio + ' | Группа ' + user.group + '</p>' +
         '<div style="text-align:center;padding:40px;color:#dc2626;"><p>' + msg + '</p>' +
-        '<button class="btn btn-primary mt-2" onclick="loadData()">Попробовать снова</button></div>';
-}
-
-function doLogout() {
-    sessionStorage.removeItem('currentUser');
-    window.location.href = 'index.html';
+        '<button class="btn btn-primary" onclick="loadData()">Попробовать снова</button></div>';
 }
 </script>
 </body>
