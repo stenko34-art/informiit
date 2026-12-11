@@ -1,168 +1,229 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#1e293b">
-    <title>Вход — Информатика СПО</title>
-    <link rel="stylesheet" href="css/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Вход — Информатика СПО</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+    body {
+        background: linear-gradient(135deg, #0f172a, #1e293b 60%, #1d4ed8);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        padding: 16px;
+    }
+    .login-card {
+        background: var(--card);
+        border-radius: 16px;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+        padding: 32px 28px;
+        width: 100%;
+        max-width: 420px;
+    }
+    .login-card h1 {
+        font-size: 1.4em;
+        margin-bottom: 4px;
+        text-align: center;
+    }
+    .login-card .subtitle {
+        color: var(--text-secondary);
+        font-size: 0.9em;
+        text-align: center;
+        margin-bottom: 24px;
+    }
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+        display: block;
+        font-size: 0.85em;
+        font-weight: 600;
+        margin-bottom: 6px;
+        color: var(--text);
+    }
+    .form-group select,
+    .form-group input {
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 1em;
+        background: #fff;
+        outline: none;
+        transition: 0.2s;
+    }
+    .form-group select:focus,
+    .form-group input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
+    }
+    .btn-login {
+        width: 100%;
+        padding: 13px;
+        font-size: 1.05em;
+        font-weight: 600;
+        color: #fff;
+        background: var(--primary);
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+    .btn-login:hover { background: var(--primary-hover); }
+    .btn-login:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+    .status {
+        min-height: 20px;
+        font-size: 0.85em;
+        margin: 12px 0;
+        text-align: center;
+    }
+    .status.info { color: var(--primary); }
+    .status.error { color: var(--danger); }
+    .status.ok { color: var(--success); }
+    .hint {
+        text-align: center;
+        font-size: 0.8em;
+        color: var(--text-secondary);
+        margin-top: 8px;
+    }
+</style>
 </head>
-<body class="auth-screen">
-    <div class="auth-box">
-        <h2>🔐 Вход в систему</h2>
-        <p class="subtitle">Интерактивная платформа по информатике</p>
+<body>
 
-        <select id="groupSelect" class="form-control">
-            <option value="">Выберите группу</option>
-        </select>
+<div class="login-card">
+    <h1>🔐 Вход в систему</h1>
+    <p class="subtitle">Интерактивная платформа по информатике</p>
 
-        <input type="text" id="fioInput" class="form-control" placeholder="Введите вашу фамилию" autocomplete="off" autofocus>
-
-        <p class="error-msg" id="errorMsg"></p>
-        <button class="btn btn-primary btn-block" onclick="doLogin()" style="padding:14px;font-size:1em;">Войти</button>
-
-        <p class="text-muted text-center mt-2" style="font-size:0.75em;">
-            📌 Введите фамилию так, как в журнале
-        </p>
+    <div class="form-group">
+        <label for="group">Группа</label>
+        <select id="group"></select>
     </div>
 
-    <script src="js/google-sheets.js"></script>
-    <script>
-    // Администратор
-    var ADMIN = { password: 'admin2024', name: 'Преподаватель', group: 'admin', isAdmin: true };
+    <div class="form-group">
+        <label for="fio">Фамилия</label>
+        <input type="text" id="fio" placeholder="Иванов" autocomplete="off">
+    </div>
 
-    // Хранилище результатов
-    var resultsData = {};
-    try {
-        var saved = localStorage.getItem('itResults');
-        if (saved) resultsData = JSON.parse(saved);
-    } catch(e) {}
+    <div class="status" id="status"></div>
 
-    function saveResults() {
-        localStorage.setItem('itResults', JSON.stringify(resultsData));
-    }
+    <button class="btn-login" id="loginBtn" onclick="doLogin()">Войти</button>
+    <p class="hint">📌 Введите фамилию так, как в журнале</p>
+</div>
 
-    // Список групп строится из SHEET_IDS (js/google-sheets.js):
-    // новая группа добавляется один раз в SHEET_IDS, без правки HTML
-    (function fillGroups() {
-        var select = document.getElementById('groupSelect');
-        Object.keys(SHEET_IDS).forEach(function(group) {
-            var opt = document.createElement('option');
-            opt.value = group;
-            opt.textContent = 'Группа ' + group;
-            select.appendChild(opt);
-        });
-    })();
+<script src="js/google-sheets.js"></script>
+<script>
+var ADMIN = { password: 'admin2024' };
 
-    // Функция входа
-    function doLogin() {
-        var groupSelect = document.getElementById('groupSelect');
-        var fioInput = document.getElementById('fioInput');
-        var errorMsg = document.getElementById('errorMsg');
-
-        var group = groupSelect.value;
-        var fio = fioInput.value.trim();
-
-        errorMsg.style.display = 'none';
-
-        // Вход преподавателя: проверяем пароль
-        if (fio.toLowerCase() === 'admin') {
-            var pass = prompt('Введите пароль преподавателя:');
-            if (pass === null) return; // нажата «Отмена»
-            if (pass !== ADMIN.password) {
-                errorMsg.textContent = '❌ Неверный пароль преподавателя';
-                errorMsg.style.color = '#dc2626';
-                errorMsg.style.display = 'block';
-                return;
-            }
-            var adminUser = { login: 'admin', name: ADMIN.name, group: 'admin', isAdmin: true };
-            sessionStorage.setItem('currentUser', JSON.stringify(adminUser));
-            window.location.href = 'admin.html';
-            return;
-        }
-
-        if (!group) {
-            errorMsg.textContent = 'Выберите группу';
-            errorMsg.style.color = '';
-            errorMsg.style.display = 'block';
-            return;
-        }
-
-        if (!fio || fio.length < 2) {
-            errorMsg.textContent = 'Введите фамилию';
-            errorMsg.style.color = '';
-            errorMsg.style.display = 'block';
-            return;
-        }
-
-        // Показываем загрузку
-        errorMsg.textContent = '⏳ Ищем вас в таблице группы ' + group + '...';
-        errorMsg.style.color = '#2563eb';
-        errorMsg.style.display = 'block';
-
-        // Ищем студента в Google Таблице
-        GoogleSheets.loadGroupData(group).then(function(students) {
-            if (!students || students.length === 0) {
-                errorMsg.textContent = '❌ Не удалось загрузить данные группы ' + group + '. Проверьте интернет.';
-                errorMsg.style.color = '#dc2626';
-                return;
-            }
-
-            // Ищем студента по фамилии
-            var found = null;
-            var searchFio = fio.toLowerCase();
-
-            for (var i = 0; i < students.length; i++) {
-                var studentFio = students[i].fio.toLowerCase();
-                if (studentFio.includes(searchFio)) {
-                    if (found) {
-                        // Найдено несколько совпадений
-                        errorMsg.textContent = '⚠️ Найдено несколько студентов с такой фамилией. Введите имя и фамилию.';
-                        errorMsg.style.color = '#d97706';
-                        return;
-                    }
-                    found = students[i];
-                }
-            }
-
-            if (!found) {
-                errorMsg.textContent = '❌ Студент с фамилией "' + fio + '" не найден в группе ' + group;
-                errorMsg.style.color = '#dc2626';
-                return;
-            }
-
-            // Успешный вход
-            var userKey = group + '_' + found.fio.replace(/\s+/g, '_');
-
-            var currentUser = {
-                login: userKey,
-                name: found.fio,
-                group: group,
-                sheetData: found
-            };
-
-            if (!resultsData[userKey]) {
-                resultsData[userKey] = { tasks: {}, lastLogin: new Date().toISOString() };
-            } else {
-                resultsData[userKey].lastLogin = new Date().toISOString();
-            }
-            saveResults();
-
-            sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
-            window.location.href = 'dashboard.html';
-
-        }).catch(function(error) {
-            console.error('Ошибка:', error);
-            errorMsg.textContent = '❌ Ошибка загрузки данных. Попробуйте позже.';
-            errorMsg.style.color = '#dc2626';
-        });
-    }
-
-    // Вход по Enter
-    document.getElementById('fioInput').addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') doLogin();
+// Заполняем список групп из SHEET_IDS
+(function fillGroups() {
+    var sel = document.getElementById('group');
+    var groups = Object.keys(SHEET_IDS).sort();
+    groups.forEach(function(g) {
+        var opt = document.createElement('option');
+        opt.value = g;
+        opt.textContent = 'Группа ' + g;
+        sel.appendChild(opt);
     });
-    </script>
+})();
+
+var statusEl = document.getElementById('status');
+var loginBtn = document.getElementById('loginBtn');
+var statusTimer = null;
+
+function setStatus(text, cls) {
+    clearInterval(statusTimer);
+    statusEl.textContent = text || '';
+    statusEl.className = 'status' + (cls ? ' ' + cls : '');
+}
+
+function showWaiting(baseText) {
+    var dots = 0;
+    clearInterval(statusTimer);
+    statusEl.textContent = baseText;
+    statusEl.className = 'status info';
+    statusTimer = setInterval(function() {
+        dots = (dots + 1) % 4;
+        statusEl.textContent = baseText + '.'.repeat(dots);
+    }, 400);
+}
+
+// Предзагрузка: начинаем качать таблицу сразу при выборе группы
+var preloaded = {};
+document.getElementById('group').addEventListener('change', function() {
+    var g = this.value;
+    if (!g || preloaded[g]) return;
+    preloaded[g] = true;
+    setStatus('Заранее загружаем данные группы ' + g + '…', 'info');
+    loadGroupData(g).then(function(data) {
+        if (data) {
+            setStatus('Данные группы ' + g + ' готовы ✔', 'ok');
+        } else {
+            preloaded[g] = false;
+            setStatus('Не удалось загрузить данные группы ' + g, 'error');
+        }
+    });
+});
+
+function doLogin() {
+    var group = document.getElementById('group').value;
+    var fio = document.getElementById('fio').value.trim();
+
+    if (!group) { setStatus('Выберите группу', 'error'); return; }
+    if (!fio)   { setStatus('Введите фамилию', 'error'); return; }
+
+    // Вход преподавателя
+    if (fio.toLowerCase() === 'admin') {
+        var pass = prompt('Введите пароль преподавателя:');
+        if (pass === null) return;
+        if (pass === ADMIN.password) {
+            sessionStorage.setItem('currentUser', JSON.stringify({
+                fio: 'Преподаватель', group: 'admin', isAdmin: true
+            }));
+            window.location.href = 'admin.html';
+        } else {
+            setStatus('❌ Неверный пароль преподавателя', 'error');
+        }
+        return;
+    }
+
+    // Вход студента
+    loginBtn.disabled = true;
+    var started = Date.now();
+    showWaiting('Ищем вас в таблице группы ' + group);
+
+    loadGroupData(group).then(function(students) {
+        loginBtn.disabled = false;
+        clearInterval(statusTimer);
+
+        if (!students) {
+            setStatus('❌ Не удалось загрузить данные. Проверьте интернет и попробуйте ещё раз', 'error');
+            return;
+        }
+
+        var student = findStudentByName(fio, students);
+        if (!student) {
+            setStatus('❌ Студент «' + fio + '» в группе ' + group + ' не найден. Проверьте фамилию', 'error');
+            return;
+        }
+
+        var secs = ((Date.now() - started) / 1000).toFixed(1);
+        console.log('Вход выполнен за ' + secs + ' с');
+
+        sessionStorage.setItem('currentUser', JSON.stringify({
+            fio: student.fio, group: group
+        }));
+        window.location.href = 'dashboard.html';
+    });
+}
+
+// Вход по клавише Enter
+document.getElementById('fio').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') doLogin();
+});
+</script>
 
 </body>
 </html>
