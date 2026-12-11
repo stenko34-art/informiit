@@ -1,14 +1,15 @@
 /**
- * google-sheets.js — интеграция с Google Таблицами (v4: чтение через CSV)
+ * google-sheets.js — интеграция с Google Таблицами (v5)
  *
  * Структура листов «ПЗ» и «ЛР» (единая для всех групп):
  *   шапка — строка, где в 4-м столбце «Номер ПЗ/ЛР Студент»,
  *   студенты — строки ниже. ФИО — столбец D, далее пары ячеек
  *   [статус][итоговая оценка] на каждую работу.
+ *   Столбец B — «Автом на Д/З» (да/нет), столбец C — «Допуск к Д/З» (ДОП/НЕДОП).
  * Статус: «н» — не был (пропуск, считается навсегда), «2» — был, но не сдал
  *   в срок (двойка остаётся навсегда и входит в средний балл).
- * Чтение через gviz CSV: в отличие от JSON, CSV отдаёт ВСЕ колонки,
- * включая полностью пустые пары — работы не пропадают.
+ * Чтение через gviz CSV: отдаёт ВСЕ колонки, включая полностью пустые пары —
+ * работы не пропадают.
  */
 
 var SHEET_IDS = {
@@ -110,6 +111,7 @@ function parseSheetCSV(rows, prefix) {
         var row = rows[r];
         var fio = row.length > 3 ? String(row[3]).trim() : '';
         if (!fio) continue; // пустые строки пропускаем целиком
+
         var tasks = [];
         for (var k = 0; k < pairCols.length; k++) {
             var col = pairCols[k].col;
@@ -118,7 +120,15 @@ function parseSheetCSV(rows, prefix) {
             if (pg.status === 'н') status = 'н'; // «н» могла попасть и в ячейку оценки
             tasks.push({ name: pairCols[k].name, status: status, grade: pg.grade });
         }
-        students.push({ fio: fio, tasks: tasks });
+
+        var student = {
+            fio: fio,
+            tasks: tasks,
+            // столбцы B и C: автомат и допуск
+            avtom: row.length > 1 ? String(row[1] || '').trim() : '',
+            dopusk: row.length > 2 ? String(row[2] || '').trim() : ''
+        };
+        students.push(student);
     }
     return students;
 }
@@ -129,12 +139,16 @@ function parseStudents() { return []; }
 function mergeByName(pz, lr) {
     var map = {};
     pz.forEach(function(s) {
-        if (!map[s.fio]) map[s.fio] = { fio: s.fio, tasks: [] };
+        if (!map[s.fio]) map[s.fio] = { fio: s.fio, tasks: [], avtom: s.avtom || '', dopusk: s.dopusk || '' };
         map[s.fio].tasks = map[s.fio].tasks.concat(s.tasks);
+        if (s.avtom) map[s.fio].avtom = s.avtom;
+        if (s.dopusk) map[s.fio].dopusk = s.dopusk;
     });
     lr.forEach(function(s) {
-        if (!map[s.fio]) map[s.fio] = { fio: s.fio, tasks: [] };
+        if (!map[s.fio]) map[s.fio] = { fio: s.fio, tasks: [], avtom: s.avtom || '', dopusk: s.dopusk || '' };
         map[s.fio].tasks = map[s.fio].tasks.concat(s.tasks);
+        if (s.avtom) map[s.fio].avtom = s.avtom;
+        if (s.dopusk) map[s.fio].dopusk = s.dopusk;
     });
     return Object.keys(map).map(function(f) { return map[f]; });
 }
@@ -144,7 +158,8 @@ function mergeByName(pz, lr) {
  *   avg    — средний балл: все итоговые оценки + двойки из статусных ячеек;
  *   misses — пропуски: количество «н» (навсегда, даже если потом сдал);
  *   debts  — долги: работы без числовой итоговой оценки;
- *   passed — работы с итоговой оценкой.
+ *   passed (= done) — работы с итоговой оценкой;
+ *   total  — всего работ.
  */
 function computeStats(tasks) {
     var grades = [], passed = 0, misses = 0, debts = 0;
@@ -157,6 +172,8 @@ function computeStats(tasks) {
     return {
         avg: grades.length ? Math.round(grades.reduce(function(a, b) { return a + b; }, 0) / grades.length * 100) / 100 : null,
         passed: passed,
+        done: passed,           // совместимость со страницами
+        total: tasks.length,    // всего работ
         debts: debts,
         misses: misses
     };
@@ -226,7 +243,12 @@ function loadFullStudentData(group, a, b) {
             fio: s.fio,
             group: group,
             tasks: s.tasks,
-            stats: computeStats(s.tasks)
+            stats: computeStats(s.tasks),
+            dopusk: s.dopusk || '',
+            avtom: s.avtom || '',
+            // псевдонимы на случай, если страница ждёт старые имена полей
+            dop: s.dopusk || '',
+            avtomat: s.avtom || ''
         };
     });
 }
