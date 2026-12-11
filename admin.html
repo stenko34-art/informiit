@@ -4,111 +4,90 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Панель преподавателя — Информатика СПО</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=3">
 <style>
-    .stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
-    .stat-card { background:white; border:1px solid var(--border); border-radius:var(--radius); padding:20px; text-align:center; }
-    .stat-card .stat-value { font-size:2em; font-weight:700; color:var(--primary); }
-    .stat-card .stat-label { color:var(--text-secondary); font-size:0.9em; margin-top:4px; }
-    .group-filter { margin-bottom:20px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-    .group-filter select { padding:8px 16px; border:1px solid var(--border); border-radius:var(--radius-sm); }
-    .table-container { overflow-x:auto; }
-    .btn-sm { padding:6px 14px; font-size:0.85em; }
-    .progress-bar { background:#e2e8f0; border-radius:4px; height:6px; overflow:hidden; margin-top:4px; }
-    .progress-fill { height:6px; border-radius:4px; }
-    .fill-green { background:#059669; } .fill-yellow { background:#d97706; } .fill-red { background:#dc2626; }
-    .avg-5 { color:#059669; font-weight:700; } .avg-4 { color:#2563eb; font-weight:700; }
-    .avg-3 { color:#d97706; font-weight:700; } .avg-2 { color:#dc2626; font-weight:700; }
-    .badge-absent { background:#fef9c3; color:#854d0e; padding:2px 6px; border-radius:6px; font-size:0.8em; }
-    .badge-debt { background:#fef2f2; color:#991b1b; padding:2px 6px; border-radius:6px; font-size:0.8em; }
+ .stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+ .stat-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:20px; text-align:center; }
+ .stat-card .stat-value { font-size:2em; font-weight:700; color:#2563eb; }
+ .stat-card .stat-label { color:#64748b; font-size:.9em; margin-top:4px; }
+ .group-filter { margin-bottom:20px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+ .group-filter select { padding:8px 16px; border:1px solid #e2e8f0; border-radius:8px; }
+ .table-container { overflow-x:auto; }
+ .btn-sm { padding:6px 14px; font-size:.85em; }
+ .progress-bar { background:#e2e8f0; border-radius:4px; height:6px; overflow:hidden; margin-top:4px; }
+ .progress-fill { height:6px; border-radius:4px; }
+ .fill-green { background:#059669; } .fill-yellow { background:#d97706; } .fill-red { background:#dc2626; }
+ .avg-5 { color:#059669; font-weight:700; } .avg-4 { color:#2563eb; font-weight:700; }
+ .avg-3 { color:#d97706; font-weight:700; } .avg-2 { color:#dc2626; font-weight:700; }
+ .badge-absent { background:#fef9c3; color:#854d0e; padding:2px 6px; border-radius:6px; font-size:.8em; }
+ .badge-debt { background:#fef2f2; color:#991b1b; padding:2px 6px; border-radius:6px; font-size:.8em; }
 </style>
 </head>
 <body>
 <header class="header">
-    <h1>👨‍🏫 Панель преподавателя — Информатика СПО</h1>
-    <div class="user-block">
-        <span id="adminName"></span>
-        <button class="btn btn-outline" onclick="logout()">🚪 Выйти</button>
-    </div>
+ <h1>👨‍🏫 Панель преподавателя — Информатика СПО</h1>
+ <div class="user-block">
+   <span id="adminName"></span>
+   <button class="btn btn-outline" onclick="doLogout()">🚪 Выйти</button>
+ </div>
 </header>
 
 <div class="container" style="flex-direction:column;">
-    <div class="main-content" style="width:100%;">
-        <h2>📊 Результаты студентов</h2>
+ <div class="main-content" style="width:100%;">
+   <h2>📊 Результаты студентов</h2>
 
-        <div class="stats-grid">
-            <div class="stat-card"><div class="stat-value" id="statTotal">0</div><div class="stat-label">Всего студентов</div></div>
-            <div class="stat-card"><div class="stat-value" id="statAvg">—</div><div class="stat-label">Средний балл</div></div>
-            <div class="stat-card"><div class="stat-value" id="statDebts">0</div><div class="stat-label">С долгами</div></div>
-            <div class="stat-card"><div class="stat-value" id="statAbsents">0</div><div class="stat-label">С пропусками</div></div>
-        </div>
+   <div class="stats-grid">
+     <div class="stat-card"><div class="stat-value" id="statTotal">0</div><div class="stat-label">Всего студентов</div></div>
+     <div class="stat-card"><div class="stat-value" id="statAvg">—</div><div class="stat-label">Средний балл</div></div>
+     <div class="stat-card"><div class="stat-value" id="statDebts">0</div><div class="stat-label">С долгами</div></div>
+     <div class="stat-card"><div class="stat-value" id="statAbsents">0</div><div class="stat-label">С пропусками</div></div>
+   </div>
 
-        <div class="group-filter">
-            <label><b>Группа:</b></label>
-            <select id="groupSelect" onchange="loadGroup()"></select>
-            <button class="btn btn-secondary btn-sm" onclick="loadGroup(true)">🔄 Обновить</button>
-            <button class="btn btn-primary btn-sm" onclick="exportToExcel()">📥 Выгрузить в Excel</button>
-        </div>
+   <div class="group-filter">
+     <label><b>Группа:</b></label>
+     <select id="groupSelect" onchange="loadGroup(false)"><option value="">— выберите группу —</option></select>
+     <button class="btn btn-secondary btn-sm" onclick="loadGroup(true)">🔄 Обновить</button>
+     <button class="btn btn-primary btn-sm" onclick="exportToExcel()">📥 Выгрузить в Excel</button>
+   </div>
 
-        <div class="table-container">
-            <table id="resultsTable" style="width:100%;border-collapse:collapse;background:white;border-radius:var(--radius);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
-                <thead>
-                    <tr>
-                        <th style="background:#1e293b;color:white;padding:10px 12px;text-align:left;">№</th>
-                        <th style="background:#1e293b;color:white;padding:10px 12px;text-align:left;">ФИО</th>
-                        <th style="background:#1e293b;color:white;padding:10px 12px;text-align:left;">Сдано</th>
-                        <th style="background:#1e293b;color:white;padding:10px 12px;text-align:left;">Ср. балл</th>
-                        <th style="background:#1e293b;color:white;padding:10px 12px;text-align:left;">Долги</th>
-                        <th style="background:#1e293b;color:white;padding:10px 12px;text-align:left;">Пропуски</th>
-                        <th style="background:#1e293b;color:white;padding:10px 12px;text-align:left;">Прогресс</th>
-                    </tr>
-                </thead>
-                <tbody id="tableBody">
-                    <tr><td colspan="7" style="text-align:center;padding:40px;color:#94a3b8;">Выберите группу</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
+   <div class="table-container">
+     <table id="resultsTable" style="width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);">
+       <thead>
+         <tr>
+           <th style="background:#1e293b;color:#fff;padding:10px 12px;text-align:left;">№</th>
+           <th style="background:#1e293b;color:#fff;padding:10px 12px;text-align:left;">ФИО</th>
+           <th style="background:#1e293b;color:#fff;padding:10px 12px;text-align:left;">Сдано</th>
+           <th style="background:#1e293b;color:#fff;padding:10px 12px;text-align:left;">Ср. балл</th>
+           <th style="background:#1e293b;color:#fff;padding:10px 12px;text-align:left;">Долги</th>
+           <th style="background:#1e293b;color:#fff;padding:10px 12px;text-align:left;">Пропуски</th>
+           <th style="background:#1e293b;color:#fff;padding:10px 12px;text-align:left;">Прогресс</th>
+         </tr>
+       </thead>
+       <tbody id="tableBody">
+         <tr><td colspan="7" style="text-align:center;padding:40px;color:#94a3b8;">Выберите группу</td></tr>
+       </tbody>
+     </table>
+   </div>
+ </div>
 </div>
 
-<script src="js/auth.js"></script>
-<script src="js/google-sheets.js"></script>
+<script src="js/auth.js?v=3"></script>
+<script src="js/google-sheets.js?v=3"></script>
 <script>
 var user = checkAuth();
+var authOk = user && user.isAdmin;
+if (!authOk) location.replace('index.html');
 
-if (!user || !user.isAdmin) {
-    location.replace('index.html');
-} else {
+var lastResult = null;
+
+if (authOk) {
     document.getElementById('adminName').textContent = user.fio;
-
-    /* список групп — из SHEET_IDS, рассинхронизация исключена */
     var sel = document.getElementById('groupSelect');
     Object.keys(SHEET_IDS).sort().forEach(function(g) {
-        var opt = document.createElement('option');
-        opt.value = g;
-        opt.textContent = g;
-        sel.appendChild(opt);
-    });
-}
-
-var currentData = null;
-
-function loadGroup(force) {
-    var group = document.getElementById('groupSelect').value;
-    if (!group) return;
-
-    document.getElementById('tableBody').innerHTML =
-        '<tr><td colspan="7" style="text-align:center;padding:40px;color:#94a3b8;">🔄 Загружаем данные группы ' + group + '...</td></tr>';
-
-    loadGroupData(group, force).then(function(students) {
-        if (!students) {
-            document.getElementById('tableBody').innerHTML =
-                '<tr><td colspan="7" style="text-align:center;padding:40px;color:#dc2626;">❌ Ошибка загрузки</td></tr>';
-            return;
-        }
-        students.forEach(function(s) { s.stats = computeStats(s.tasks); });
-        currentData = { group: group, students: students };
-        renderTable(students);
+        var o = document.createElement('option');
+        o.value = g;
+        o.textContent = g;
+        sel.appendChild(o);
     });
 }
 
@@ -120,19 +99,41 @@ function avgClass(avg) {
     return 'avg-2';
 }
 
-function renderTable(students) {
-    var avgs = [], withDebts = 0, withAbsents = 0;
+function loadGroup(force) {
+    var group = document.getElementById('groupSelect').value;
+    if (!group) return;
+    lastResult = null;
+
+    document.getElementById('tableBody').innerHTML =
+        '<tr><td colspan="7" style="text-align:center;padding:40px;color:#94a3b8;">🔄 Загружаем данные группы ' + group + '...</td></tr>';
+
+    loadGroupData(group, force).then(function(students) {
+        if (!students) {
+            document.getElementById('tableBody').innerHTML =
+                '<tr><td colspan="7" style="text-align:center;padding:40px;color:#dc2626;">❌ Ошибка загрузки</td></tr>';
+            return;
+        }
+        var rows = students.map(function(s) {
+            return { fio: s.fio, stats: computeStats(s.tasks) };
+        });
+        rows.sort(function(a, b) { return a.fio.localeCompare(b.fio, 'ru'); });
+        lastResult = { group: group, students: rows };
+        renderTable(lastResult);
+    });
+}
+
+function renderTable(result) {
+    var students = result.students;
+    var allAvgs = [], withDebts = 0, withAbsents = 0;
     students.forEach(function(s) {
-        if (s.stats.avg !== null) avgs.push(s.stats.avg);
+        if (s.stats.avg !== null) allAvgs.push(s.stats.avg);
         if (s.stats.debts > 0) withDebts++;
         if (s.stats.misses > 0) withAbsents++;
     });
-    var groupAvg = avgs.length
-        ? Math.round(avgs.reduce(function(a, b) { return a + b; }, 0) / avgs.length * 10) / 10
-        : null;
+    var groupAvg = allAvgs.length ? Math.round(allAvgs.reduce(function(a, b) { return a + b; }, 0) / allAvgs.length * 10) / 10 : null;
 
     document.getElementById('statTotal').textContent = students.length;
-    document.getElementById('statAvg').textContent = groupAvg === null ? '—' : groupAvg;
+    document.getElementById('statAvg').textContent = groupAvg !== null ? groupAvg : '—';
     document.getElementById('statDebts').textContent = withDebts;
     document.getElementById('statAbsents').textContent = withAbsents;
 
@@ -145,7 +146,7 @@ function renderTable(students) {
         h += '<td style="padding:10px 12px;">' + (i + 1) + '</td>';
         h += '<td style="padding:10px 12px;"><b>' + s.fio + '</b></td>';
         h += '<td style="padding:10px 12px;">' + c.passed + ' / ' + c.total + '</td>';
-        h += '<td style="padding:10px 12px;" class="' + avgClass(c.avg) + '">' + (c.avg === null ? '—' : c.avg) + '</td>';
+        h += '<td style="padding:10px 12px;" class="' + avgClass(c.avg) + '">' + (c.avg !== null ? c.avg : '—') + '</td>';
         h += '<td style="padding:10px 12px;">' + (c.debts > 0 ? '<span class="badge-debt">' + c.debts + '</span>' : '<span style="color:#059669;">0</span>') + '</td>';
         h += '<td style="padding:10px 12px;">' + (c.misses > 0 ? '<span class="badge-absent">' + c.misses + '</span>' : '0') + '</td>';
         h += '<td style="padding:10px 12px;min-width:120px;">' + pct + '%<div class="progress-bar"><div class="progress-fill ' + fc + '" style="width:' + pct + '%"></div></div></td>';
@@ -156,12 +157,10 @@ function renderTable(students) {
 }
 
 function exportToExcel() {
-    if (!currentData) { alert('Сначала загрузите данные группы'); return; }
-
-    var csv = '\uFEFF'; // BOM — кириллица в Excel откроется корректно
+    if (!lastResult) { alert('Сначала загрузите данные группы'); return; }
+    var csv = '\uFEFF'; // BOM для кириллицы в Excel
     csv += '№;ФИО;Сдано работ;Всего работ;Процент;Средний балл;Долги;Пропуски\n';
-
-    currentData.students.forEach(function(s, i) {
+    lastResult.students.forEach(function(s, i) {
         var c = s.stats;
         var pct = c.total ? Math.round(c.passed / c.total * 100) : 0;
         csv += (i + 1) + ';';
@@ -169,15 +168,14 @@ function exportToExcel() {
         csv += c.passed + ';';
         csv += c.total + ';';
         csv += pct + '%;';
-        csv += (c.avg === null ? '—' : String(c.avg).replace('.', ',')) + ';';
+        csv += (c.avg !== null ? String(c.avg).replace('.', ',') : '—') + ';';
         csv += c.debts + ';';
         csv += c.misses + '\n';
     });
-
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     var link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = 'группа_' + currentData.group + '_' + new Date().toLocaleDateString('ru') + '.csv';
+    link.download = 'группа_' + lastResult.group + '_' + new Date().toLocaleDateString('ru') + '.csv';
     link.click();
 }
 </script>
