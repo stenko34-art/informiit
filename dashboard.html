@@ -98,30 +98,31 @@ function renderPage(st) {
     document.getElementById('mainContent').innerHTML = h;
 }
 
-function renderCard(t) {
-    var grade = t.grade, status = t.status;
+function renderCard(id, task) {
+    var status = task ? (task.status || '') : '';
+    var grade = (task && task.grade !== null && task.grade !== undefined) ? task.grade : null;
+    var isAbsent = status === 'н';
     var display, cls, badge;
-    if (grade !== null) {
-        display = grade;
-        cls = 'grade-' + (grade >= 5 ? '5' : grade >= 4 ? '4' : grade >= 3 ? '3' : '2');
-        badge = (status === 'н')
-            ? '<span class="status-badge" style="background:#fef9c3;color:#854d0e;">пропуск</span>'
-            : '<span class="status-badge badge-done">✔</span>';
-    } else if (status === 'н') {
-        display = 'н/б';
-        cls = 'grade-empty';
+    if (isAbsent) {
+        display = grade !== null ? grade : 'н/б';
+        cls = grade !== null ? 'grade-' + (grade >= 5 ? '5' : grade >= 4 ? '4' : '3') : 'grade-empty';
         badge = '<span class="status-badge" style="background:#fef9c3;color:#854d0e;">пропуск</span>';
-    } else if (status === '2') {
-        display = '2';
+    } else if (grade !== null && grade >= 3) {
+        display = grade;
+        cls = 'grade-' + (grade >= 5 ? '5' : grade >= 4 ? '4' : '3');
+        badge = '<span class="status-badge badge-done">✔</span>';
+    } else if (grade !== null) {
+        display = grade;
         cls = 'grade-2';
-        badge = '<span class="status-badge badge-fail">долг</span>';
+        badge = '<span class="status-badge badge-fail">✘ пересдать</span>';
     } else {
         display = 'долг';
         cls = 'grade-2';
         badge = '<span class="status-badge badge-fail">✘</span>';
     }
-    return '<div class="task-card"><h4>' + t.name + '</h4><div class="grade ' + cls + '">' + display + '</div>' + badge + '</div>';
+    return '<div class="task-card"><h4>' + id + '</h4><div class="grade ' + cls + '">' + display + '</div>' + badge + '</div>';
 }
+
 
 function showError(msg) {
     document.getElementById('mainContent').innerHTML =
