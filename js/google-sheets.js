@@ -154,26 +154,27 @@ function mergeByName(pz, lr) {
 }
 
 /**
- * Статистика студента — семантика журнала:
- *   avg    — средний балл: все итоговые оценки + двойки из статусных ячеек;
- *   misses — пропуски: количество «н» (навсегда, даже если потом сдал);
- *   debts  — долги: работы без числовой итоговой оценки;
- *   passed (= done) — работы с итоговой оценкой;
- *   total  — всего работ.
+ * Статистика студента — сверена с формулами таблицы:
+ *   avg    — средний балл = среднее по всем числовым ячейкам строки
+ *            (итоговые оценки + «2» из статусных), округление до 1 знака;
+ *   done   — сдано работ: итоговая оценка 3 и выше;
+ *   debts  — долги («Осталось сдать работ»): итоговой оценки нет или ниже 3;
+ *   misses — пропуски: количество «н» (навсегда).
  */
 function computeStats(tasks) {
-    var grades = [], passed = 0, misses = 0, debts = 0;
+    var grades = [], done = 0, misses = 0, debts = 0;
     tasks.forEach(function(t) {
-        if (t.grade !== null && t.grade !== undefined) { passed++; grades.push(t.grade); }
-        else debts++;
+        if (t.grade !== null && t.grade !== undefined) grades.push(t.grade);
         if (t.status === '2') grades.push(2); // двойка остаётся навсегда
         if (t.status === 'н') misses++;
+        if (t.grade !== null && t.grade !== undefined && t.grade >= 3) done++;
+        else debts++;
     });
     return {
-        avg: grades.length ? Math.round(grades.reduce(function(a, b) { return a + b; }, 0) / grades.length * 100) / 100 : null,
-        passed: passed,
-        done: passed,           // совместимость со страницами
-        total: tasks.length,    // всего работ
+        avg: grades.length ? Math.round(grades.reduce(function(a, b) { return a + b; }, 0) / grades.length * 10) / 10 : null,
+        done: done,
+        passed: done,
+        total: tasks.length,
         debts: debts,
         misses: misses
     };
